@@ -5,6 +5,7 @@ services:
     name: arms-backend
     runtime: docker
     plan: free
+    region: singapore
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
