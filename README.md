@@ -20,7 +20,7 @@ A full-stack app where an **admin grants and revokes user access**, and a **revo
 | Database | PostgreSQL (Neon in production, local Postgres for development) |
 | Frontend | React 19, Vite, React Router, Axios |
 | Hosting | Frontend on Vercel, backend as a Docker web service on Render, database on Neon |
-| Tests | JUnit 5 + MockMvc integration tests (H2 in PostgreSQL mode) |
+| Tests | JUnit 5 + MockMvc integration tests (H2 in PostgreSQL mode), including attack tests |
 
 ## Roles and permissions
 
@@ -48,6 +48,16 @@ Access statuses: `NOT_GRANTED` (every new user starts here), `ACTIVE`, `REVOKED`
 6. **A protected resource to prove it.** `GET /api/user/resource` works only when the caller's status is `ACTIVE`; otherwise it returns `403` with `ACCESS_REVOKED` or `ACCESS_NOT_GRANTED`.
 
 Every grant or revoke writes an `access_history` row **in the same transaction** as the status change, so the history can never drift from the real status.
+
+### Other protections
+
+- **Brute-force limit:** after 10 failed logins or 10 wrong admin codes from one IP within 15 minutes, further attempts get `429 TOO_MANY_ATTEMPTS` until the window passes.
+- **Forged tokens are refused:** unsigned (`alg: none`), tampered, expired, or signed-with-another-key tokens all get `401`. Even a validly signed token that claims `ADMIN` doesn't help, because the role is read from the database.
+- **Path tricks are blocked:** `/api//admin`, `/api/user/../admin`, encoded dots and slashes, and `;` parameters are rejected by Spring Security's firewall (`400`).
+- **CORS:** only the configured frontend origin may call the API from a browser.
+- **Passwords:** BCrypt-hashed; passwords over 72 bytes are refused (`400`) because BCrypt ignores anything past that.
+
+These are covered by `SecurityAttackTest` and `AccessRevocationFlowTest` (13 tests).
 
 ## Admin signup code
 
@@ -82,6 +92,7 @@ Errors are JSON: `{ timestamp, status, error, message, path }`.
 | `403` | Wrong role, wrong admin code, or access revoked / not granted |
 | `404` | User not found |
 | `409` | Email already registered, or access is already in that state |
+| `429` | Too many failed logins or admin-code attempts; wait 15 minutes |
 
 ## Database schema
 
