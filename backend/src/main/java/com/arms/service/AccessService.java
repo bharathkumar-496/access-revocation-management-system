@@ -69,7 +69,7 @@ public class AccessService {
         User admin = userRepository.getReferenceById(adminId);
 
         target.setAccessStatus(newStatus);
-        userRepository.save(target);
+        userRepository.saveAndFlush(target);
         String cleanReason = reason == null || reason.isBlank() ? null : reason.trim();
         historyRepository.save(new AccessHistory(target, action, admin, cleanReason));
         return UserResponse.from(target);
